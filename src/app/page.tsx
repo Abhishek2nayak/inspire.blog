@@ -23,23 +23,13 @@ import PromptCard from "@/components/prompt/PromptCard";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 import NewsletterSignup from "@/components/shared/NewsletterSignup";
+import { HeroCarousel } from "@/components/ui/hero-carousel";
+import { HERO_IMAGES, HERO_STATS } from "./conts";
 
 export const metadata: Metadata = {
-  // The layout supplies the title; this adds the self-canonical, which the
-  // homepage was missing entirely.
   alternates: { canonical: siteConfig.url },
 };
 
-/**
- * Cached for 15 minutes rather than rendered per request.
- *
- * This page reads no cookies, no headers and no searchParams — nothing about
- * it is per-visitor, so `force-dynamic` was making the most-crawled URL on the
- * site pay 17 SQL statements on every bot hit for no benefit. Editors get
- * fresher results than this anyway: the admin write routes call
- * revalidatePrompts() / revalidateTools() / revalidateArticles(), each of
- * which busts this page immediately on publish.
- */
 export const revalidate = 900;
 
 function SectionHeading({
@@ -67,107 +57,121 @@ function SectionHeading({
 }
 
 export default async function HomePage() {
-  // safeQuery is required now that this page prerenders.
-  //
-  // Dropping `force-dynamic` moved the homepage into the build's static
-  // generation pass, which reintroduces the build-time database dependency
-  // that commit 83ceb7d removed. Wrapping it keeps the deploy independent of
-  // the database: a page built while Neon is scaled to zero renders empty and
-  // repairs itself at the next revalidation instead of failing the build.
-  const [featuredPrompts, topTools, latestArticles, promptCategories] = await safeQuery(
-    () =>
-      Promise.all([
-        prisma.prompt.findMany({
-          ...JOIN,
-          where: PUBLISHED,
-          include: promptCardInclude,
-          orderBy: [{ featured: "desc" }, { copies: "desc" }],
-          take: 6,
-        }),
-        prisma.tool.findMany({
-          ...JOIN,
-          where: PUBLISHED,
-          include: toolCardInclude,
-          orderBy: [{ featured: "desc" }, { name: "asc" }],
-          take: 6,
-        }),
-        prisma.article.findMany({
-          ...JOIN,
-          where: PUBLISHED,
-          include: articleCardInclude,
-          orderBy: { publishedAt: "desc" },
-          take: 4,
-        }),
-        // Category-wise prompt shelves — each category that has at least one
-        // published prompt gets its own row further down the page, so
-        // browsing by topic doesn't require a click through to /categories.
-        prisma.category.findMany({
-          ...JOIN,
-          where: { prompts: { some: PUBLISHED } },
-          orderBy: { order: "asc" },
-          take: 6,
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            chip: true,
-            prompts: {
-              where: PUBLISHED,
-              include: promptCardInclude,
-              orderBy: [{ featured: "desc" }, { copies: "desc" }],
-              take: 4,
+  const [featuredPrompts, topTools, latestArticles, promptCategories] =
+    await safeQuery(
+      () =>
+        Promise.all([
+          prisma.prompt.findMany({
+            ...JOIN,
+            where: PUBLISHED,
+            include: promptCardInclude,
+            orderBy: [{ featured: "desc" }, { copies: "desc" }],
+            take: 6,
+          }),
+          prisma.tool.findMany({
+            ...JOIN,
+            where: PUBLISHED,
+            include: toolCardInclude,
+            orderBy: [{ featured: "desc" }, { name: "asc" }],
+            take: 6,
+          }),
+          prisma.article.findMany({
+            ...JOIN,
+            where: PUBLISHED,
+            include: articleCardInclude,
+            orderBy: { publishedAt: "desc" },
+            take: 4,
+          }),
+          // Category-wise prompt shelves — each category that has at least one
+          // published prompt gets its own row further down the page, so
+          // browsing by topic doesn't require a click through to /categories.
+          prisma.category.findMany({
+            ...JOIN,
+            where: { prompts: { some: PUBLISHED } },
+            orderBy: { order: "asc" },
+            take: 6,
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              chip: true,
+              prompts: {
+                where: PUBLISHED,
+                include: promptCardInclude,
+                orderBy: [{ featured: "desc" }, { copies: "desc" }],
+                take: 4,
+              },
             },
-          },
-        }),
-      ]),
-    [[], [], [], []] as [
-      PromptCardData[],
-      ToolCardData[],
-      ArticleCardData[],
-      { id: string; name: string; slug: string; chip: string; prompts: PromptCardData[] }[],
-    ]
-  );
+          }),
+        ]),
+      [[], [], [], []] as [
+        PromptCardData[],
+        ToolCardData[],
+        ArticleCardData[],
+        {
+          id: string;
+          name: string;
+          slug: string;
+          chip: string;
+          prompts: PromptCardData[];
+        }[],
+      ],
+    );
 
   return (
     <>
-      {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <section className="grain border-b-2 border-ink bg-paper-warm">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <div className="max-w-3xl">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-green-text">
-              Free AI prompts for ChatGPT, Gemini &amp; Midjourney · no signup needed
-            </p>
-            <h1 className="font-display text-4xl font-bold leading-[1.1] tracking-tight text-foreground sm:text-6xl">
-              Make the thing.{" "}
-              <span className="inline-block border-2 border-ink bg-lime px-2 text-ink shadow-[3px_3px_0_0_var(--ink)]">
-                Skip the blank page.
-              </span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-              Browse and copy free AI prompts for YouTube thumbnails, reels, Instagram posts and
-              banners — each tested on the model it was built for, ready to paste into ChatGPT,
-              Gemini or Midjourney.
-            </p>
+      <section className=" overflow-hidden border-b-2 border-ink bg-background/95 ">
+        {/* Copy sits above the carousel and is centred over it — the images
+            are the proof, so they read as the answer to the headline. */}
 
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                href="/prompts"
-                className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-lime px-5 py-2.5 text-sm font-semibold text-ink shadow-[3px_3px_0_0_var(--ink)] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:bg-lime-deep hover:shadow-[2px_2px_0_0_var(--ink)]"
-              >
-                Browse prompts <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/tools"
-                className="inline-flex items-center gap-2 rounded-md border-2 border-ink px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-card"
-              >
-                Compare tools
-              </Link>
-            </div>
+        <HeroCarousel images={HERO_IMAGES} className="mt-10 sm:mt-14" />
+
+        <div className="mx-auto max-w-6xl px-4 pb-16 sm:pb-20">
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/prompts"
+              className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-lime px-5 py-2.5 text-sm font-semibold text-ink shadow-[3px_3px_0_0_var(--ink)] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:bg-lime-deep hover:shadow-[2px_2px_0_0_var(--ink)]"
+            >
+              Browse prompts <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/tools"
+              className="inline-flex items-center gap-2 rounded-md border-2 border-ink px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-card"
+            >
+              Compare tools
+            </Link>
           </div>
+        </div>
+
+        <div className="mx-auto grid max-w-3xl grid-cols-3 divide-x-2 divide-ink/15 text-center mb-10">
+          {HERO_STATS.map((s) => (
+            <div key={s.label} className="px-2">
+              <p className="font-display text-2xl font-bold text-foreground sm:text-3xl">
+                {s.value}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{s.label}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       {/* ── Browse by what you're making ─────────────────────────────── */}
+
+      {/* ── Featured prompts ─────────────────────────────────────────── */}
+      {featuredPrompts.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 py-14">
+          <SectionHeading
+            title="Prompts worth stealing"
+            href="/prompts"
+            linkLabel="All prompts"
+          />
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {featuredPrompts.map((p) => (
+              <PromptCard key={p.id} prompt={p} featured={p.featured} />
+            ))}
+          </div>
+        </section>
+      )}
       <section className="border-b border-border bg-card">
         <div className="mx-auto max-w-6xl px-4 py-10">
           <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
@@ -179,7 +183,7 @@ export default async function HomePage() {
                 key={o.slug}
                 href={`/prompts/for/${o.slug}`}
                 className={`rounded-sm border-2 border-ink px-3 py-1.5 text-sm font-semibold transition-transform hover:-translate-y-0.5 ${chipClass(
-                  o.chip
+                  o.chip,
                 )}`}
               >
                 {o.name}
@@ -188,23 +192,14 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* ── Featured prompts ─────────────────────────────────────────── */}
-      {featuredPrompts.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-14">
-          <SectionHeading title="Prompts worth stealing" href="/prompts" linkLabel="All prompts" />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {featuredPrompts.map((p) => (
-              <PromptCard key={p.id} prompt={p} featured={p.featured} />
-            ))}
-          </div>
-        </section>
-      )}
-
       {/* ── Topics ───────────────────────────────────────────────────── */}
       <section className="border-y border-border bg-paper-cool">
         <div className="mx-auto max-w-6xl px-4 py-14">
-          <SectionHeading title="Browse by topic" href="/categories" linkLabel="All topics" />
+          <SectionHeading
+            title="Browse by topic"
+            href="/categories"
+            linkLabel="All topics"
+          />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {CLUSTERS.map((c) => (
               <Link
@@ -214,7 +209,7 @@ export default async function HomePage() {
               >
                 <span
                   className={`inline-block rounded-sm px-2 py-0.5 text-[11px] font-semibold ${chipClass(
-                    c.chip
+                    c.chip,
                   )}`}
                 >
                   {c.tagline}
@@ -249,13 +244,17 @@ export default async function HomePage() {
               ))}
             </div>
           </section>
-        ) : null
+        ) : null,
       )}
 
       {/* ── Tools ────────────────────────────────────────────────────── */}
       {topTools.length > 0 && (
         <section className="mx-auto max-w-6xl px-4 py-14">
-          <SectionHeading title="Tools that earn their place" href="/tools" linkLabel="All tools" />
+          <SectionHeading
+            title="Tools that earn their place"
+            href="/tools"
+            linkLabel="All tools"
+          />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {topTools.map((t) => (
               <ToolCard key={t.id} tool={t} featured={t.featured} />

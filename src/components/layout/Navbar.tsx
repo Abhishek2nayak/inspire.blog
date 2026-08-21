@@ -82,11 +82,10 @@ const Navbar: React.FC = () => {
     <header
       className={cn(
         "sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-sm transition-shadow duration-200",
-        scrolled ? "shadow-sm border-border" : "border-border/50"
+        scrolled ? "shadow-sm border-border" : "border-border/50",
       )}
     >
       <nav className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-
         {/* Logo */}
         <Logo className="mr-2 shrink-0" size="md" />
 
@@ -110,8 +109,12 @@ const Navbar: React.FC = () => {
                     href={`/category/${c.slug}`}
                     className="flex-col items-start gap-0"
                   >
-                    <span className="text-sm font-medium text-foreground">{c.name}</span>
-                    <span className="text-xs text-muted-foreground">{c.tagline}</span>
+                    <span className="text-sm font-medium text-foreground">
+                      {c.name}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {c.tagline}
+                    </span>
                   </Link>
                 </DropdownMenuItem>
               ))}
@@ -139,14 +142,19 @@ const Navbar: React.FC = () => {
                 type="text"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
-                onBlur={() => { if (!searchValue) setSearchOpen(false); }}
+                onBlur={() => {
+                  if (!searchValue) setSearchOpen(false);
+                }}
                 placeholder="Search…"
                 className="w-52 rounded-lg border border-border bg-muted/60 py-1.5 pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring transition-all"
               />
             </form>
           ) : (
             <button
-              onClick={() => { setSearchOpen(true); setTimeout(() => searchInputRef.current?.focus(), 50); }}
+              onClick={() => {
+                setSearchOpen(true);
+                setTimeout(() => searchInputRef.current?.focus(), 50);
+              }}
               className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <Search className="h-3.5 w-3.5" />
@@ -162,13 +170,14 @@ const Navbar: React.FC = () => {
         <div className="flex items-center gap-1">
           {isLoggedIn ? (
             <>
-
               {/* User menu */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="ml-1 flex items-center gap-1.5 rounded-lg px-1.5 py-1 transition-colors hover:bg-muted focus:outline-none">
                     <Avatar className="h-7 w-7">
-                      {user?.image && <AvatarImage src={user.image} alt={user.name || ""} />}
+                      {user?.image && (
+                        <AvatarImage src={user.image} alt={user.name || ""} />
+                      )}
                       <AvatarFallback className="bg-muted text-xs font-medium text-muted-foreground">
                         {getInitials(user?.name || "U")}
                       </AvatarFallback>
@@ -178,8 +187,12 @@ const Navbar: React.FC = () => {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-52">
                   <div className="px-3 py-2.5">
-                    <p className="truncate text-sm font-semibold text-foreground">{user?.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {user?.name}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {user?.email}
+                    </p>
                   </div>
                   <DropdownMenuSeparator />
                   {isAdmin && (
@@ -213,7 +226,8 @@ const Navbar: React.FC = () => {
                     onClick={() => signOut({ callbackUrl: "/" })}
                     className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                   >
-                    <LogOut className="mr-2 h-4 w-4" />Sign out
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Sign out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -226,12 +240,6 @@ const Navbar: React.FC = () => {
               >
                 Sign in
               </button>
-              <button
-                onClick={() => router.push("/register")}
-                className="rounded-lg bg-foreground px-3 py-1.5 text-sm font-medium text-background transition-opacity hover:opacity-90"
-              >
-                Get started
-              </button>
             </div>
           )}
 
@@ -241,7 +249,11 @@ const Navbar: React.FC = () => {
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Toggle menu"
           >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileMenuOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
           </button>
         </div>
       </nav>
@@ -250,12 +262,20 @@ const Navbar: React.FC = () => {
       <div
         className={cn(
           "overflow-hidden border-t border-border transition-all duration-300 md:hidden",
-          mobileMenuOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0 border-none"
+          mobileMenuOpen
+            ? "max-h-[100vh] opacity-100"
+            : "max-h-0 opacity-0 border-none",
         )}
       >
         <div className="space-y-1 px-4 py-3">
           {/* Mobile search */}
-          <form onSubmit={(e) => { handleSearchSubmit(e); setMobileMenuOpen(false); }} className="mb-3">
+          <form
+            onSubmit={(e) => {
+              handleSearchSubmit(e);
+              setMobileMenuOpen(false);
+            }}
+            className="mb-3"
+          >
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -268,10 +288,18 @@ const Navbar: React.FC = () => {
             </div>
           </form>
 
-          <MobileLink href="/prompts" icon={<Search className="h-4 w-4" />}>Prompts</MobileLink>
-          <MobileLink href="/tools" icon={<Search className="h-4 w-4" />}>Tools</MobileLink>
-          <MobileLink href="/tutorials" icon={<Search className="h-4 w-4" />}>Tutorials</MobileLink>
-          <MobileLink href="/sell" icon={<Search className="h-4 w-4" />}>Sell a prompt</MobileLink>
+          <MobileLink href="/prompts" icon={<Search className="h-4 w-4" />}>
+            Prompts
+          </MobileLink>
+          <MobileLink href="/tools" icon={<Search className="h-4 w-4" />}>
+            Tools
+          </MobileLink>
+          <MobileLink href="/tutorials" icon={<Search className="h-4 w-4" />}>
+            Tutorials
+          </MobileLink>
+          <MobileLink href="/sell" icon={<Search className="h-4 w-4" />}>
+            Sell a prompt
+          </MobileLink>
 
           <div className="my-2 border-t border-border" />
           <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -291,28 +319,52 @@ const Navbar: React.FC = () => {
           {isLoggedIn ? (
             <>
               <div className="my-2 border-t border-border" />
-              <MobileLink href="/dashboard" icon={<LayoutDashboard className="h-4 w-4" />}>Dashboard</MobileLink>
-              <MobileLink href="/profile" icon={<User className="h-4 w-4" />}>Profile</MobileLink>
-              <MobileLink href="/saved" icon={<Bookmark className="h-4 w-4" />}>Saved</MobileLink>
-              <MobileLink href="/settings" icon={<Settings className="h-4 w-4" />}>Settings</MobileLink>
+              <MobileLink
+                href="/dashboard"
+                icon={<LayoutDashboard className="h-4 w-4" />}
+              >
+                Dashboard
+              </MobileLink>
+              <MobileLink href="/profile" icon={<User className="h-4 w-4" />}>
+                Profile
+              </MobileLink>
+              <MobileLink href="/saved" icon={<Bookmark className="h-4 w-4" />}>
+                Saved
+              </MobileLink>
+              <MobileLink
+                href="/settings"
+                icon={<Settings className="h-4 w-4" />}
+              >
+                Settings
+              </MobileLink>
               <div className="my-2 border-t border-border" />
               <button
-                onClick={() => { signOut({ callbackUrl: "/" }); setMobileMenuOpen(false); }}
+                onClick={() => {
+                  signOut({ callbackUrl: "/" });
+                  setMobileMenuOpen(false);
+                }}
                 className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-destructive transition-colors hover:bg-destructive/10"
               >
-                <LogOut className="h-4 w-4" />Sign out
+                <LogOut className="h-4 w-4" />
+                Sign out
               </button>
             </>
           ) : (
             <div className="flex flex-col gap-2 pt-1">
               <button
-                onClick={() => { router.push("/login"); setMobileMenuOpen(false); }}
+                onClick={() => {
+                  router.push("/login");
+                  setMobileMenuOpen(false);
+                }}
                 className="w-full rounded-lg border border-border py-2 text-sm text-foreground transition-colors hover:bg-muted"
               >
                 Sign in
               </button>
               <button
-                onClick={() => { router.push("/register"); setMobileMenuOpen(false); }}
+                onClick={() => {
+                  router.push("/register");
+                  setMobileMenuOpen(false);
+                }}
                 className="w-full rounded-lg bg-foreground py-2 text-sm font-medium text-background transition-opacity hover:opacity-90"
               >
                 Get started
@@ -325,7 +377,13 @@ const Navbar: React.FC = () => {
   );
 };
 
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
+function NavLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const active = pathname === href || pathname.startsWith(href + "/");
   return (
@@ -333,7 +391,9 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
       href={href}
       className={cn(
         "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-        active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+        active
+          ? "bg-muted text-foreground"
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
       {children}
@@ -341,7 +401,15 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   );
 }
 
-function MobileLink({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
+function MobileLink({
+  href,
+  icon,
+  children,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <Link
       href={href}

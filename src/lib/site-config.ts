@@ -20,20 +20,30 @@ export const siteConfig = {
   lang: "en-US",
 
   /**
-   * Social handles. Empty strings mean "no account yet" — the footer and
+   * Social handles/URLs. Empty strings mean "no account yet" — the footer and
    * JSON-LD both skip empty entries rather than linking somewhere broken.
+   *
+   * x/instagram/youtube are bare handles (templated via activeSocials()'s
+   * `base` map below). pinterest is stored as a full URL instead — it's a
+   * pin.it share link, not a `pinterest.com/<username>` profile, so there's
+   * no handle to template against.
    */
   social: {
     x: "",
-    instagram: "",
+    instagram: "makeframeofficial",
     youtube: "",
+    pinterest: "https://pin.it/3Shwl0JUX",
   },
 
   /**
-   * JSON-LD `sameAs`. Deliberately EMPTY until the accounts actually exist —
-   * fabricated sameAs entries hurt entity resolution rather than helping it.
+   * JSON-LD `sameAs` — now populated now that real accounts exist. Kept as a
+   * plain list (not derived from `social` above) to avoid a self-referencing
+   * getter inside this `as const` object; update both when accounts change.
    */
-  socialUrls: [] as string[],
+  socialUrls: [
+    "https://instagram.com/makeframeofficial",
+    "https://pin.it/3Shwl0JUX",
+  ] as string[],
 
   /**
    * Paid listings are hidden until checkout actually works. Without this a
@@ -48,15 +58,15 @@ export const siteConfig = {
   /**
    * Contact addresses shown on /contact, /terms and /privacy.
    *
-   * Still on the pre-rebrand domain deliberately — these mailboxes may be
-   * live, and pointing legal/privacy mail at an address that doesn't exist
-   * yet would silently lose messages. Change them here once the
-   * makeframe.online mailboxes are set up; it's a one-file edit.
+   * Pointed at the one real, working mailbox rather than the unverified
+   * makeframe.online addresses — a live Gmail inbox beats three addresses
+   * that may not exist yet. Split legal/privacy out once those actually need
+   * to go somewhere different.
    */
   emails: {
-    general: "hello@makeframe.online",
-    legal: "legal@makeframe.online",
-    privacy: "privacy@makeframe.online",
+    general: "makeframeoffical@gmail.com",
+    legal: "makeframeoffical@gmail.com",
+    privacy: "makeframeoffical@gmail.com",
   },
   /**
    * Search Console verification token. Tokens are issued PER PROPERTY, so the
@@ -114,9 +124,16 @@ export function absoluteUrl(path = "/"): string {
   return new URL(path, siteConfig.url).toString();
 }
 
-/** Social handles that are actually populated, as `{ key, handle, url }`. */
+/**
+ * Social handles that are actually populated, as `{ key, handle, url }`.
+ *
+ * Most platforms store a bare handle here and get templated against `base`.
+ * Pinterest is the exception — its stored value is already a full pin.it
+ * share URL, not a `pinterest.com/<username>` profile, so it passes through
+ * unchanged instead of being templated.
+ */
 export function activeSocials() {
-  const base: Record<keyof typeof siteConfig.social, string> = {
+  const base: Partial<Record<keyof typeof siteConfig.social, string>> = {
     x: "https://x.com/",
     instagram: "https://instagram.com/",
     youtube: "https://youtube.com/@",
@@ -124,7 +141,9 @@ export function activeSocials() {
   return (Object.keys(siteConfig.social) as (keyof typeof siteConfig.social)[])
     .filter((k) => siteConfig.social[k].length > 0)
     .map((k) => {
-      const handle = siteConfig.social[k].replace(/^@/, "");
+      const raw = siteConfig.social[k];
+      if (!base[k]) return { key: k, handle: raw, url: raw };
+      const handle = raw.replace(/^@/, "");
       return { key: k, handle, url: `${base[k]}${handle}` };
     });
 }

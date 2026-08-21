@@ -23,5 +23,10 @@ export const queryKeys = {
     mine: (includeDrafts: boolean) => ["articles", "mine", { includeDrafts }] as const,
     detail: (id: string) => ["articles", "detail", id] as const,
   },
+  likes: {
+    all: ["likes"] as const,
+    /** The viewer's own liked prompt ids — shared by every card on a page. */
+    mine: ["likes", "mine"] as const,
+  },
   profile: ["profile"] as const,
 } as const;

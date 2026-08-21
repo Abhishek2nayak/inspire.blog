@@ -16,6 +16,7 @@
     "set-admin": "tsx scripts/set-admin.ts",
     "check:cloudinary": "tsx scripts/check-cloudinary.ts",
     "create-admin": "tsx scripts/create-admin.ts",
+    "sync-models": "tsx scripts/sync-models.ts",
     "db:seed:structure": "SEED_CONTENT=false tsx prisma/seed.ts"
   },
   "dependencies": {
@@ -70,6 +71,7 @@
     "date-fns": "^4.1.0",
     "eslint": "^9.39.4",
     "eslint-config-next": "^16.2.1",
+    "gsap": "^3.15.0",
     "highlight.js": "^11.11.1",
     "lowlight": "^3.3.0",
     "lucide-react": "^0.577.0",

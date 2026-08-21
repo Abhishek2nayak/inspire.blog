@@ -1,10 +1,17 @@
 import { Metadata } from "next";
-import { siteConfig, absoluteUrl } from "@/lib/site-config";
+import { siteConfig, absoluteUrl, activeSocials } from "@/lib/site-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Mail, MessageSquare, MapPin } from "lucide-react";
+
+const SOCIAL_LABELS: Record<string, string> = {
+  x: "X (Twitter)",
+  instagram: "Instagram",
+  youtube: "YouTube",
+  pinterest: "Pinterest",
+};
 
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -58,25 +65,32 @@ export default function ContactPage() {
                 </div>
               </div>
 
-              <div className="flex items-start">
-                <div className="bg-primary/10 p-3 rounded-lg text-primary mr-4 mt-1">
-                  <MessageSquare size={24} />
+              {activeSocials().length > 0 && (
+                <div className="flex items-start">
+                  <div className="bg-primary/10 p-3 rounded-lg text-primary mr-4 mt-1">
+                    <MessageSquare size={24} />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold">Social Media</h3>
+                    <p className="text-muted-foreground mt-1">
+                      Follow along for new prompts and tool updates.
+                    </p>
+                    <div className="mt-1 flex flex-col">
+                      {activeSocials().map((s) => (
+                        <a
+                          key={s.key}
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline"
+                        >
+                          {SOCIAL_LABELS[s.key] ?? s.key}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-semibold">Social Media</h3>
-                  <p className="text-muted-foreground mt-1">
-                    Follow us on X (Twitter) for the latest updates.
-                  </p>
-                  <a
-                    href="https://x.com/abhishekdev26"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:underline mt-1 inline-block"
-                  >
-                    @abhishekdev26
-                  </a>
-                </div>
-              </div>
+              )}
 
               <div className="flex items-start">
                 <div className="bg-primary/10 p-3 rounded-lg text-primary mr-4 mt-1">

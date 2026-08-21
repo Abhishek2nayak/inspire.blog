@@ -41,7 +41,11 @@ export const authorSelect = {
 export const promptCardInclude = {
   category: { select: { id: true, name: true, slug: true, chip: true } },
   model: { select: { id: true, name: true, slug: true, kind: true } },
-  examples: { orderBy: { order: "asc" }, take: 1 },
+  // Six, not one: the card cycles through a prompt's examples on hover and
+  // opens the full set on press-and-hold. Six is the most any published
+  // prompt currently has, so this fetches every example without unbounding
+  // the query if someone uploads fifty to one prompt.
+  examples: { orderBy: { order: "asc" }, take: 6 },
   tags: { include: { tag: true } },
 } satisfies Prisma.PromptInclude;
 

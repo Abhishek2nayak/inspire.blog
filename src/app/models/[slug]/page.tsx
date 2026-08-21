@@ -42,6 +42,26 @@ const getModel = cache(async (slug: string) => {
   return prisma.aiModel.findUnique({ where: { slug } });
 });
 
+/**
+ * Split a blurb into its paragraphs. The seed stores them separated by a
+ * blank line (see AiModelDef.blurb); by convention the first one is the lede
+ * and doubles as the meta description.
+ */
+function blurbParagraphs(blurb: string | null): string[] {
+  return (blurb ?? "")
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+/** Trim to `max` on a word boundary rather than mid-word. */
+function truncate(text: string, max = 155): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).replace(/[,;:—-]$/, "")}…`;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -51,9 +71,13 @@ export async function generateMetadata({
   const model = await getModel(slug);
   if (!model) return { title: "Model not found" };
 
+  // Only the lede — the later paragraphs cover limitations and prompting, so
+  // slicing across all of them produced a description that cut off mid-topic.
+  const [lede] = blurbParagraphs(model.blurb);
+
   return {
     title: `${model.name} prompts`,
-    description: (model.blurb || `Free copy-paste prompts for ${model.name}.`).slice(0, 155),
+    description: truncate(lede || `Free copy-paste prompts for ${model.name}.`),
     alternates: { canonical: absoluteUrl(`/models/${model.slug}`) },
   };
 }
@@ -78,11 +102,13 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
     }),
   ]);
 
+  const [lede, ...rest] = blurbParagraphs(model.blurb);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: `${model.name} prompts | ${siteConfig.name}`,
-    description: model.blurb ?? undefined,
+    description: lede || undefined,
     url: absoluteUrl(`/models/${model.slug}`),
     mainEntity: {
       "@type": "ItemList",
@@ -116,9 +142,9 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
           <h1 className="font-display text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
             {model.name} prompts
           </h1>
-          {model.blurb && (
+          {lede && (
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
-              {model.blurb}
+              {lede}
             </p>
           )}
           {model.url && (
@@ -155,6 +181,21 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
               ))}
             </div>
           </>
+        )}
+
+        {rest.length > 0 && (
+          <section className="mt-12 border-t border-border pt-8">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-foreground">
+              About {model.name}
+            </h2>
+            <div className="mt-4 max-w-2xl space-y-4">
+              {rest.map((p, i) => (
+                <p key={i} className="text-base leading-relaxed text-muted-foreground">
+                  {p}
+                </p>
+              ))}
+            </div>
+          </section>
         )}
 
         <section className="mt-12 border-t border-border pt-8">

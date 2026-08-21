@@ -1,6 +1,5 @@
 import { cache } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowUpRight, Lightbulb } from "lucide-react";
@@ -22,6 +21,7 @@ import CopyEverything from "@/components/prompt/CopyEverything";
 import LockedPrompt from "@/components/prompt/LockedPrompt";
 import SaveButton from "@/components/shared/SaveButton";
 import LikeButton from "@/components/prompt/LikeButton";
+import PromptExamples from "@/components/prompt/PromptExamples";
 import FillPromptDialog from "@/components/prompt/FillPromptDialog";
 import UseInAI from "@/components/prompt/UseInAI";
 import PromptCard from "@/components/prompt/PromptCard";
@@ -106,6 +106,10 @@ export default async function PromptDetailPage({
   const output = getOutputTypeByValue(prompt.outputType);
   const access = await resolvePromptAccess(prompt);
   const paid = isPaid(prompt);
+  // Drives the two-column split. A prompt with no example yet has no media
+  // column, and a grid with an empty first cell would indent the text against
+  // nothing — so those pages stay single-column.
+  const hasMedia = prompt.examples.length > 0;
 
   const currentUser = await getCurrentUser();
   const myLike = currentUser?.id
@@ -213,7 +217,9 @@ export default async function PromptDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
+      {/* Wider than the old max-w-5xl: this now carries two columns, and at
+          5xl the prose column was squeezed to about 500px. */}
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
         <nav aria-label="Breadcrumb" className="mb-6 text-xs text-muted-foreground">
           <Link href="/prompts" className="hover:text-foreground hover:underline">
             Prompts
@@ -231,6 +237,35 @@ export default async function PromptDetailPage({
           )}
         </nav>
 
+      {/* Media left, everything readable right. `items-start` matters: grid
+          items stretch to row height by default, and a stretched item can
+          never stick. */}
+      <div
+        className={
+          hasMedia
+            ? "grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-12"
+            : ""
+        }
+      >
+        {hasMedia && (
+          <div className="lg:sticky lg:top-24">
+            <PromptExamples
+              title={prompt.title}
+              images={prompt.examples.map((e) => ({
+                url: e.url,
+                alt: e.alt || prompt.title,
+                isVideo: e.isVideo,
+                caption: e.caption,
+                width: e.width,
+                height: e.height,
+              }))}
+            />
+          </div>
+        )}
+
+        {/* min-w-0 so a long unbroken prompt line makes the <pre> scroll
+            rather than blowing the grid column wider than its track. */}
+        <div className="min-w-0">
         <header className="mb-8">
           <div className="mb-3 flex flex-wrap items-center gap-1.5">
             <OutputTypeBadge value={prompt.outputType} />
@@ -273,42 +308,6 @@ export default async function PromptDetailPage({
             />
           </div>
         </header>
-
-        {prompt.examples.length > 0 && (
-          <section className="mb-8">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {prompt.examples.map((e) => (
-                <figure key={e.id} className="card-framed overflow-hidden">
-                  <div className="relative aspect-[4/3] bg-muted">
-                    {e.isVideo ? (
-                      <video
-                        src={e.url}
-                        controls
-                        muted
-                        loop
-                        playsInline
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Image
-                        src={e.url}
-                        alt={e.alt || prompt.title}
-                        fill
-                        sizes="(max-width: 640px) 100vw, 50vw"
-                        className="object-cover"
-                      />
-                    )}
-                  </div>
-                  {e.caption && (
-                    <figcaption className="border-t-2 border-ink px-3 py-2 text-xs text-muted-foreground">
-                      {e.caption}
-                    </figcaption>
-                  )}
-                </figure>
-              ))}
-            </div>
-          </section>
-        )}
 
         <section className="mb-8">
           <h2 className="mb-3 font-display text-lg font-bold text-foreground">The prompt</h2>
@@ -441,8 +440,13 @@ export default async function PromptDetailPage({
           </div>
         )}
 
+        </div>
+      </div>
+
+        {/* Full width, below both columns — a three-up card grid has no
+            business inside the narrower text column. */}
         {related.length > 0 && (
-          <section className="border-t border-border pt-8">
+          <section className="mt-4 border-t border-border pt-8">
             <h2 className="mb-4 font-display text-lg font-bold text-foreground">
               More like this
             </h2>

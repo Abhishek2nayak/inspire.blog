@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=BIZ+UDPMincho&display=swap");
 @import "tailwindcss";
 @plugin "tailwindcss-animate";
 
@@ -8,7 +9,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
    Makeframe — "editorial risograph" on bone paper.
 
-   Two layers on purpose:
+  Two layers on purpose:
      1. :root holds RAW values. Components never reference these.
      2. @theme inline aliases them to semantic names. Components use ONLY
         those (bg-background, text-foreground, ...), never a raw hex.
@@ -24,7 +25,7 @@
 
   /* ── Raw palette ─────────────────────────────────────────────────── */
   --bone: #fbfbf0; /* page base */
-  --paper-warm: #f5f1e4; /* warm section surface */
+  --paper-warm: #fff; /* warm section surface */
   --paper-warm-2: #f4f0e3; /* warm alt / muted */
   --paper-cool: #f0f4f7; /* cool section surface */
   --paper-cool-2: #e9eff4; /* cool alt */
@@ -156,7 +157,8 @@
   --shadow-riso: 3px 3px 0 0 var(--ink);
   --shadow-riso-lg: 5px 5px 0 0 var(--ink);
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans:
+    var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
   /* Alias: existing `font-serif` heading utilities across the app resolve to
      the display face. Prefer `font-display` in new code. */
@@ -838,4 +840,18 @@ body {
 }
 .hljs-strong {
   font-weight: bold;
+}
+
+/* ── Hero collage float ── */
+/* Used via Tailwind's arbitrary animate-[float-up_...] on HeroCollage;
+   gated by motion-safe: in the component, so this never needs its own
+   prefers-reduced-motion guard. */
+@keyframes float-up {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
 }

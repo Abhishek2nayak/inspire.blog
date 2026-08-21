@@ -1,12 +1,12 @@
 import Link from "next/link";
-import Image from "next/image";
-import { Copy, Heart } from "lucide-react";
-import { Lock } from "lucide-react";
+import { Copy, Images, Lock } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
-import { formatPrice } from "@/lib/prompt-access";
+import { formatPrice, isPaid } from "@/lib/prompt-access";
 import { chipClass } from "@/lib/categories";
 import { getOutputTypeByValue } from "@/lib/prompts";
-import { ModelBadge, OutputTypeBadge } from "./Badges";
+import LikeButton from "./LikeButton";
+import CardCopyButton from "./CardCopyButton";
+import PromptCardShell from "./PromptCardShell";
 import type { PromptCard as PromptCardData } from "@/lib/queries";
 
 /**
@@ -41,99 +41,115 @@ export default function PromptCard({
   featured?: boolean;
   className?: string;
 }) {
-  const example = prompt.examples[0];
   const output = getOutputTypeByValue(prompt.outputType);
   const chip = output?.chip ?? prompt.category?.chip ?? "lime";
+  const paid = isPaid(prompt);
+
+  const images = prompt.examples.map((example) => ({
+    url: example.url,
+    alt: example.alt || prompt.title,
+    isVideo: example.isVideo,
+  }));
 
   return (
-    <article
-      className={cn(
-        "group flex flex-col overflow-hidden transition-transform",
-        // Framed treatment is reserved for featured cards — if every card is
-        // framed the effect stops meaning anything.
-        featured
-          ? "card-framed hover:-translate-y-0.5"
-          : "rounded-md border border-border bg-card hover:border-ink",
-        className
-      )}
+    <PromptCardShell
+      title={prompt.title}
+      images={images}
+      featured={featured}
+      fallback={<Fallback body={prompt.body} chip={chip} />}
+      className={className}
     >
-      <Link
-        href={`/prompts/${prompt.slug}`}
-        className="relative block aspect-[4/4] overflow-hidden border-b border-border bg-muted"
-      >
-        {example ? (
-          example.isVideo ? (
-            <video
-              src={example.url}
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <Image
-              src={example.url}
-              alt={example.alt || prompt.title}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-          )
-        ) : (
-          <Fallback body={prompt.body} chip={chip} />
-        )}
-
-        {prompt.aspectRatio && (
-          <span className="absolute right-2 top-2 rounded-sm border border-ink bg-bone/90 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ink">
-            {prompt.aspectRatio}
-          </span>
-        )}
-
-        {/* Price sits on the image so it is legible before any text loads. */}
-        <span
-          className={cn(
-            "absolute left-2 top-2 inline-flex items-center gap-1 rounded-sm border-2 border-ink px-1.5 py-0.5 text-[11px] font-bold",
-            prompt.priceCents > 0 ? "bg-lime text-ink" : "bg-bone/90 text-ink"
-          )}
-        >
-          {prompt.priceCents > 0 && <Lock className="h-2.5 w-2.5" />}
-          {formatPrice(prompt.priceCents, prompt.currency)}
-        </span>
-      </Link>
-
-      <div className="flex flex-1 flex-col gap-2.5 p-4">
+      {/* Top rail: what it makes, what shape it comes out, what it costs. */}
+      <div className="flex items-start justify-between gap-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <OutputTypeBadge value={prompt.outputType} />
-          {prompt.model && <ModelBadge name={prompt.model.name} />}
+          {output && (
+            <span
+              className={cn(
+                "inline-flex items-center rounded-sm px-2 py-0.5 text-[11px] font-semibold leading-5",
+                chipClass(output.chip),
+              )}
+            >
+              {output.short}
+            </span>
+          )}
+          {prompt.aspectRatio && (
+            <span className="inline-flex items-center rounded-sm bg-black/55 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-5 text-white backdrop-blur-sm">
+              {prompt.aspectRatio}
+            </span>
+          )}
         </div>
 
-        <h3 className="font-display text-base font-bold leading-snug text-foreground">
-          <Link href={`/prompts/${prompt.slug}`} className="hover:underline">
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1 rounded-sm border-2 border-ink px-1.5 py-0.5 text-[11px] font-bold leading-4",
+            paid ? "bg-lime text-ink" : "bg-bone/90 text-ink",
+          )}
+        >
+          {paid && <Lock className="h-2.5 w-2.5" />}
+          {formatPrice(prompt.priceCents, prompt.currency)}
+        </span>
+      </div>
+
+      {/* Caption block, bottom-anchored over the gradient. */}
+      <div className="mt-auto flex flex-col gap-2 p-4 pt-0">
+        <h3 className="font-display text-lg font-bold leading-snug text-white">
+          {/* The ::after is the card's click target — it covers the whole
+              card, so this anchor is both the visible title and the hit area.
+              See PromptCardShell for the layering. */}
+          <Link
+            href={`/prompts/${prompt.slug}`}
+            className="pointer-events-auto after:absolute after:inset-0 after:content-[''] focus-visible:underline focus-visible:outline-none"
+          >
             {prompt.title}
           </Link>
         </h3>
 
         {prompt.description && (
-          <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="line-clamp-2 text-sm leading-relaxed text-white/80">
             {prompt.description}
           </p>
         )}
 
-        <div className="mt-auto flex items-center gap-3 pt-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <Copy className="h-3 w-3" />
-            {formatNumber(prompt.copies)} copies
-          </span>
-          {prompt.likeCount > 0 && (
-            <span className="inline-flex items-center gap-1">
-              <Heart className="h-3 w-3" />
-              {formatNumber(prompt.likeCount)}
-            </span>
+        {/* `relative` puts this row in the positioned layer after the title
+            link's ::after, so the buttons sit above the card-wide hit area
+            instead of under it. */}
+        <div className="relative flex items-end justify-between gap-3 pt-1">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3 text-xs font-medium text-white/85">
+              <span className="inline-flex items-center gap-1.5">
+                <Copy className="h-3.5 w-3.5" />
+                {formatNumber(prompt.copies)}
+              </span>
+              {images.length > 0 && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Images className="h-3.5 w-3.5" />
+                  {images.length}
+                </span>
+              )}
+            </div>
+
+            {/* pointer-events-auto: the caption layer lets clicks fall through
+                to the card's stretched link, so every control has to opt back
+                in individually. */}
+            <LikeButton
+              promptId={prompt.id}
+              initialCount={prompt.likeCount}
+              detectLiked
+              className="pointer-events-auto w-fit rounded-full border-white/30 bg-black/40 px-2.5 py-1 text-white backdrop-blur-sm hover:border-white hover:text-white"
+            />
+          </div>
+
+          {/* Paid prompts get no copy button — the body is withheld from the
+              client entirely rather than hidden with CSS. */}
+          {!paid && (
+            <CardCopyButton
+              promptId={prompt.id}
+              body={prompt.body}
+              className="pointer-events-auto"
+            />
           )}
-          {prompt.sales > 0 && <span>{formatNumber(prompt.sales)} sold</span>}
         </div>
       </div>
-    </article>
+    </PromptCardShell>
   );
 }

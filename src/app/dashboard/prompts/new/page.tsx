@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import PromptForm, { type PromptFormValues } from "@/components/dashboard/PromptForm";
+import PromptForm, {
+  type PromptFormValues,
+} from "@/components/dashboard/PromptForm";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +26,14 @@ const EMPTY: PromptFormValues = {
 
 export default async function NewPromptPage() {
   const [models, categories] = await Promise.all([
-    prisma.aiModel.findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true } }),
-    prisma.category.findMany({ orderBy: { order: "asc" }, select: { slug: true, name: true } }),
+    prisma.aiModel.findMany({
+      orderBy: { order: "asc" },
+      select: { slug: true, name: true },
+    }),
+    prisma.category.findMany({
+      orderBy: { order: "asc" },
+      select: { slug: true, name: true },
+    }),
   ]);
 
   return <PromptForm initial={EMPTY} models={models} categories={categories} />;
