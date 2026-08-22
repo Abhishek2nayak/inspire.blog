@@ -60,13 +60,28 @@ rebuild when you move to the real domain.
 
 ## 4. Deploy once to create the Worker
 
-Secrets attach to a Worker that already exists, so this comes first. Until
-step 5 runs, `wrangler secret` fails with
+**Workers Paid ($5/mo) is required**, for two independent reasons. The bundle is
+~3.7 MB gzipped against a 3 MB free-plan cap — and dropping both `next/og`
+routes only reaches 3.11 MB, so there is no trim that fits. Separately, the free
+plan allows 10 ms CPU per request while `bcrypt.hash(password, 12)` in
+`/api/auth/register` costs 250–400 ms, so sign-up would fail regardless of size.
+Upgrade first or the deploy is rejected at validation with `[code: 10027]`.
+
+Secrets attach to a Worker that already exists, so deploying comes before
+setting them. Until this step runs, `wrangler secret` fails with
 `Worker "makeframe" not found. If this is a new Worker, run wrangler deploy first`.
 
 ```bash
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$(grep '^DATABASE_URL=' .env | cut -d= -f2-)"
 npm run cf:deploy
 ```
+
+That export is not optional and not a dev-only concern. `opennextjs-cloudflare
+deploy` starts a local Miniflare to resolve bindings before uploading, and that
+path reads the variable from the shell — it does **not** load `.env` the way
+Next does. Without it the deploy dies on
+`When developing locally, you should use a local Postgres connection string to
+emulate Hyperdrive`, which reads like a `next dev` problem and is not one.
 
 This runs `next build`, bundles for workerd, and uploads. It prints a
 `https://makeframe.<subdomain>.workers.dev` URL. Vercel is still serving your
