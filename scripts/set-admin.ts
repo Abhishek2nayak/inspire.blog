@@ -7,9 +7,9 @@
  * Use this rather than editing the DB by hand — it verifies the user exists
  * first, so a typo fails loudly instead of silently doing nothing.
  */
-import { PrismaClient } from "@prisma/client";
+import { createNodePrismaClient } from "../src/lib/prisma-node";
 
-const prisma = new PrismaClient();
+const prisma = createNodePrismaClient();
 
 async function main() {
   const email = process.argv[2]?.trim().toLowerCase();

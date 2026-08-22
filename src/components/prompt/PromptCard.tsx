@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Copy, Images, Lock } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
-import { formatPrice, isPaid } from "@/lib/prompt-access";
+import { formatPrice, isPaid } from "@/lib/prompt-format";
 import { chipClass } from "@/lib/categories";
 import { getOutputTypeByValue } from "@/lib/prompts";
 import LikeButton from "./LikeButton";

@@ -7,7 +7,7 @@
  * bcrypt-hashed before it touches the database. Re-running for an existing
  * email resets that account's password and promotes it to ADMIN.
  */
-import { PrismaClient } from "@prisma/client";
+import { createNodePrismaClient } from "../src/lib/prisma-node";
 import bcrypt from "bcryptjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,7 +34,7 @@ async function main() {
     throw new Error("Password must be at least 8 characters.");
   }
 
-  const prisma = new PrismaClient();
+  const prisma = createNodePrismaClient();
   try {
     const hashed = await bcrypt.hash(password, 12);
     const existed = await prisma.user.findUnique({ where: { email }, select: { id: true } });

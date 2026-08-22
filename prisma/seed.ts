@@ -4,13 +4,13 @@
  * Upserts by slug throughout, so re-running updates content in place rather
  * than duplicating it. Users are never deleted here; see prisma/reset.ts.
  */
-import { PrismaClient } from "@prisma/client";
+import { createNodePrismaClient } from "../src/lib/prisma-node";
 import { CLUSTERS } from "../src/lib/categories";
 import { AI_MODELS } from "../src/lib/prompts";
 import { PROMPTS, TOOLS, ARTICLES } from "./seed-data";
 import { sanitizeHtml, stripHtml } from "../src/lib/sanitize";
 
-const prisma = new PrismaClient();
+const prisma = createNodePrismaClient();
 
 function slugify(input: string): string {
   return input

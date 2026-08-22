@@ -6,9 +6,9 @@
  *
  * Run with: npm run db:reset   (then `npm run db:seed` to repopulate)
  */
-import { PrismaClient } from "@prisma/client";
+import { createNodePrismaClient } from "../src/lib/prisma-node";
 
-const prisma = new PrismaClient();
+const prisma = createNodePrismaClient();
 
 async function main() {
   const before = {

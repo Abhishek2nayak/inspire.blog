@@ -13,8 +13,21 @@
 // eleven. Opting in here plus `relationLoadStrategy: "join"` on the read paths
 // (see src/lib/queries.ts) is what took a homepage render from 17 statements
 // to 4.
+/// `engineType = "client"` drops Prisma's Rust query engine and compiles
+/// queries in JavaScript instead, handing the SQL to the driver adapter
+/// (@prisma/adapter-pg — see src/lib/prisma.ts).
+///
+/// This is not a tuning knob, it is a hard requirement for Cloudflare Workers.
+/// The Rust engine ships as a platform-native binary and there is no workerd
+/// build of it, so with the default engineType the deployed Worker throws
+/// "could not locate the Query Engine for runtime debian-openssl-1.1.x" on
+/// every query — and because the read paths wrap queries in a fallback, that
+/// surfaces as silently empty pages rather than an error.
+///
+/// It also removes ~58 MB of per-platform engine binaries from the bundle.
 generator client {
   provider        = "prisma-client-js"
+  engineType      = "client"
   previewFeatures = ["relationJoins"]
 }
 

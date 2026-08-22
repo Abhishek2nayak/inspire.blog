@@ -9,13 +9,8 @@ import { siteConfig, absoluteUrl } from "@/lib/site-config";
 import { getOutputTypeByValue } from "@/lib/prompts";
 import { formatNumber } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/session";
-import {
-  resolvePromptAccess,
-  isPaid,
-  teaser,
-  formatPrice,
-  buildFullPrompt,
-} from "@/lib/prompt-access";
+import { resolvePromptAccess } from "@/lib/prompt-access";
+import { isPaid, teaser, formatPrice, buildFullPrompt } from "@/lib/prompt-format";
 import CopyBlock from "@/components/prompt/CopyBlock";
 import CopyEverything from "@/components/prompt/CopyEverything";
 import LockedPrompt from "@/components/prompt/LockedPrompt";

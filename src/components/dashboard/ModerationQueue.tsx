@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, X, Loader2, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { formatPrice } from "@/lib/prompt-access";
+import { formatPrice } from "@/lib/prompt-format";
 import { getOutputTypeByValue } from "@/lib/prompts";
 import { describeApiError } from "@/lib/api-error";
 

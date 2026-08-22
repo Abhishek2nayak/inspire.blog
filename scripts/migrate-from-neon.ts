@@ -17,9 +17,10 @@
  *   npx tsx scripts/migrate-from-neon.ts            # apply
  *   npx tsx scripts/migrate-from-neon.ts --dry-run  # report only
  */
-import { PrismaClient, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { createNodePrismaClient } from "../src/lib/prisma-node";
 
-const prisma = new PrismaClient();
+const prisma = createNodePrismaClient();
 const DRY = process.argv.includes("--dry-run");
 
 /* ── natural keys from the old export ───────────────────────────────────── */

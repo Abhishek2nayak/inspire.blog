@@ -1,7 +1,17 @@
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
   images: {
+    /**
+     * Cloudflare Workers has no Next image optimizer, so resizing is delegated
+     * to Cloudinary at the CDN edge instead. See src/lib/cloudinary-image-loader.ts
+     * for why that is a cost decision as much as a compatibility one.
+     */
+    loader: "custom",
+    loaderFile: "./src/lib/cloudinary-image-loader.ts",
+
+    // Retained for documentation and for `next dev` without the custom loader.
     // Scoped deliberately. A wildcard hostname turns the Next image optimizer
     // into an open proxy that anyone can point at any URL.
     remotePatterns: [
@@ -13,7 +23,13 @@ const nextConfig: NextConfig = {
       
     ],
   },
-  serverExternalPackages: ["@prisma/client", "cloudinary"],
+
+  /**
+   * `.prisma/client` and `pg` join the list because OpenNext has to hand the
+   * generated client and the Postgres driver to workerd unbundled — bundling
+   * them breaks the driver adapter's runtime resolution.
+   */
+  serverExternalPackages: ["@prisma/client", ".prisma/client", "pg", "cloudinary"],
 
   /**
    * Cap build parallelism.
@@ -48,3 +64,18 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+/**
+ * Makes the Cloudflare bindings (HYPERDRIVE, R2, D1) available during
+ * `next dev`, reading them from wrangler.jsonc and .dev.vars. Without this
+ * getCloudflareContext() throws in dev and every query falls back to
+ * DATABASE_URL, which hides Hyperdrive problems until deploy.
+ *
+ * Guarded to development on purpose. Unguarded it also runs during
+ * `next build`, where it tries to stand up a local Hyperdrive emulator and
+ * fails the build outright — a production build has no business touching dev
+ * bindings, and the real ones are injected by workerd at runtime.
+ */
+if (process.env.NODE_ENV === "development") {
+  void initOpenNextCloudflareForDev();
+}

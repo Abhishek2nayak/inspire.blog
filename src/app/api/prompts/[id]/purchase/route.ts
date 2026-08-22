@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-handler";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { splitPrice } from "@/lib/prompt-access";
+import { splitPrice } from "@/lib/prompt-format";
 
 /**
  * Purchase a paid prompt.

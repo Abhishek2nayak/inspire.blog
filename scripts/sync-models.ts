@@ -19,10 +19,10 @@
  * and updated in place, never deleted and recreated (which would null out
  * every Prompt.modelId pointing at them).
  */
-import { PrismaClient } from "@prisma/client";
+import { createNodePrismaClient } from "../src/lib/prisma-node";
 import { AI_MODELS } from "../src/lib/prompts";
 
-const prisma = new PrismaClient();
+const prisma = createNodePrismaClient();
 
 async function main() {
   const dryRun = process.argv.includes("--dry");

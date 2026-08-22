@@ -1,0 +1,5 @@
+# Hashed build output is immutable by construction, so it can be cached forever.
+# Cloudflare serves these straight from the asset store without invoking the
+# Worker at all, which keeps them off the CPU bill entirely.
+/_next/static/*
+  Cache-Control: public,max-age=31536000,immutable

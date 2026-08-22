@@ -1,0 +1,73 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "makeframe",
+  "main": ".open-next/worker.js",
+
+  // nodejs_compat is mandatory for OpenNext (and for `pg` to open TCP sockets).
+  // The date must be 2024-09-23 or later or the flag is ignored silently.
+  "compatibility_date": "2026-08-22",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  // Self-reference: the revalidation queue calls back into this same Worker to
+  // re-render a stale ISR page.
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "makeframe"
+    }
+  ],
+
+  // Edge connection pooling in front of Supabase. Without this every isolate
+  // opens its own Supabase connection and the pooler's cap is the ceiling on
+  // concurrency. Create with:
+  //   npx wrangler hyperdrive create makeframe-db --connection-string="<DIRECT_URL>"
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "<REPLACE_WITH_HYPERDRIVE_ID>"
+    }
+  ],
+
+  // ISR needs somewhere to persist rendered pages — Workers has no filesystem,
+  // so the 14 `revalidate` pages would regenerate on every request without it.
+  //   npx wrangler r2 bucket create makeframe-cache
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "makeframe-cache"
+    }
+  ],
+
+  // NEXT_CACHE_DO_QUEUE deduplicates concurrent revalidations of the same page.
+  // NEXT_TAG_CACHE_DO_SHARDED backs revalidateTag / unstable_cache — it replaces
+  // the D1 tag cache, which ships a migration that disagrees with its own
+  // runtime schema (see open-next.config.ts).
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler"
+      },
+      {
+        "name": "NEXT_TAG_CACHE_DO_SHARDED",
+        "class_name": "DOShardedTagCache"
+      }
+    ]
+  },
+
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"]
+    }
+  ],
+
+  "observability": {
+    "enabled": true
+  }
+}
