@@ -58,25 +58,11 @@ cannot be set with `wrangler secret`:
 While staging, point `NEXT_PUBLIC_APP_URL` at the `workers.dev` URL, then
 rebuild when you move to the real domain.
 
-## 4. Runtime secrets
+## 4. Deploy once to create the Worker
 
-These are read by the Worker at request time. `DATABASE_URL` is deliberately
-absent — Hyperdrive supplies the connection instead.
-
-```bash
-for k in NEXTAUTH_SECRET NEXTAUTH_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET \
-         CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET \
-         ANTHROPIC_API_KEY ADMIN_EMAILS; do
-  npx wrangler secret put "$k"
-done
-```
-
-`NEXTAUTH_URL` must match the origin the browser actually uses, or the OAuth
-callback fails. Set it to the `workers.dev` URL for staging and update it at
-cutover. Add that same `workers.dev` callback URL to the Google OAuth client,
-otherwise Google sign-in returns `redirect_uri_mismatch`.
-
-## 5. Deploy to a staging URL
+Secrets attach to a Worker that already exists, so this comes first. Until
+step 5 runs, `wrangler secret` fails with
+`Worker "makeframe" not found. If this is a new Worker, run wrangler deploy first`.
 
 ```bash
 npm run cf:deploy
@@ -85,6 +71,53 @@ npm run cf:deploy
 This runs `next build`, bundles for workerd, and uploads. It prints a
 `https://makeframe.<subdomain>.workers.dev` URL. Vercel is still serving your
 domain at this point.
+
+Expect this first deploy to be half-broken: pages that only read the database
+work, because Hyperdrive is already bound, but anything touching auth, uploads
+or generation fails until step 5. That is the expected intermediate state, not
+a bad deploy.
+
+## 5. Runtime secrets
+
+These are read by the Worker at request time. `DATABASE_URL` and `DIRECT_URL`
+are deliberately absent — Hyperdrive supplies the connection, and putting a
+second copy of the credentials on the Worker would only create something to
+forget to rotate. The `NEXT_PUBLIC_*` values are absent too: they were inlined
+into the client bundle at step 3 and are not secrets.
+
+Nine values, so `secret bulk` beats nine interactive prompts. It accepts a
+`.env`-format file:
+
+```bash
+# .env.cloudflare — matches the .env* rule in .gitignore, so it is never committed
+npx wrangler secret bulk .env.cloudflare
+```
+
+Build that file from `.env`, keeping only these keys:
+
+```
+NEXTAUTH_SECRET
+NEXTAUTH_URL            <- the workers.dev URL from step 4, NOT the Vercel one
+GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET
+CLOUDINARY_CLOUD_NAME
+CLOUDINARY_API_KEY
+CLOUDINARY_API_SECRET
+ANTHROPIC_API_KEY
+ADMIN_EMAILS
+```
+
+Delete the file once the upload succeeds — Cloudflare now holds the values, and
+`npx wrangler secret list` confirms all nine landed (names only, never values).
+
+For a single value later, `npx wrangler secret put NEXTAUTH_URL` prompts with
+hidden input. Setting a secret creates a new Worker version by itself, so no
+redeploy is needed unless you also changed code or a `NEXT_PUBLIC_*` value.
+
+`NEXTAUTH_URL` must match the origin the browser actually uses, or the OAuth
+callback fails. Set it to the `workers.dev` URL for staging and update it at
+cutover. Add that same `workers.dev` callback URL to the Google OAuth client,
+otherwise Google sign-in returns `redirect_uri_mismatch`.
 
 ## 6. Verify before cutting over
 
