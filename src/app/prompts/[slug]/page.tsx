@@ -4,18 +4,18 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowUpRight, Lightbulb } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { promptDetailInclude, promptCardInclude, PUBLISHED, JOIN } from "@/lib/queries";
+import { promptDetailInclude, promptCardSelect, PUBLISHED, JOIN } from "@/lib/queries";
 import { siteConfig, absoluteUrl } from "@/lib/site-config";
 import { getOutputTypeByValue } from "@/lib/prompts";
 import { formatNumber } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/session";
 import {
-  resolvePromptAccess,
   isPaid,
   teaser,
   formatPrice,
   buildFullPrompt,
 } from "@/lib/prompt-access";
+import { resolvePromptAccess } from "@/lib/prompt-access.server";
 import CopyBlock from "@/components/prompt/CopyBlock";
 import CopyEverything from "@/components/prompt/CopyEverything";
 import LockedPrompt from "@/components/prompt/LockedPrompt";
@@ -25,6 +25,7 @@ import PromptExamples from "@/components/prompt/PromptExamples";
 import FillPromptDialog from "@/components/prompt/FillPromptDialog";
 import UseInAI from "@/components/prompt/UseInAI";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import {
   CategoryChip,
   DifficultyBadge,
@@ -135,7 +136,7 @@ export default async function PromptDetailPage({
       id: { not: prompt.id },
       OR: [{ outputType: prompt.outputType }, { modelId: prompt.modelId ?? undefined }],
     },
-    include: promptCardInclude,
+    select: promptCardSelect,
     orderBy: { copies: "desc" },
     take: 3,
   });
@@ -452,7 +453,7 @@ export default async function PromptDetailPage({
             </h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((p) => (
-                <PromptCard key={p.id} prompt={p} />
+                <PromptCard key={p.id} prompt={toPromptCardDTO(p)} />
               ))}
             </div>
           </section>

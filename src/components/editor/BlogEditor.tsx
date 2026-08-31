@@ -353,8 +353,12 @@ interface BlogEditorProps {
   onSave: (data: {
     title: string;
     subtitle: string;
-    content: string;
-    contentMd: string;
+    /**
+     * The document, but ONLY when it changed since the editor loaded.
+     * `undefined` means "leave the stored content alone" — see doSave().
+     */
+    content?: string;
+    contentMd?: string;
     coverImage?: string;
     tags: string[];
     published: boolean;
@@ -391,6 +395,21 @@ export default function BlogEditor({
   /* Draft restore state */
   const [draftBanner, setDraftBanner] = useState(false);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /**
+   * Whether the document has been edited since it loaded.
+   *
+   * Saving a title or a tag change used to resend the entire article body,
+   * which meant the server re-sanitised the whole document (a full HTML parse)
+   * and rewrote the content column for a change that never touched it. A ref
+   * rather than state: nothing renders off this, and flipping state on every
+   * keystroke would re-render the editor.
+   *
+   * Tiptap fires onUpdate only for real document changes — constructing the
+   * editor with `content` does not trigger it, while commands.setContent()
+   * (draft restore, markdown round-trip) does, which is correct.
+   */
+  const contentDirty = useRef(false);
 
   /* Markdown source view */
   const [showMarkdown, setShowMarkdown] = useState(false);
@@ -465,6 +484,8 @@ export default function BlogEditor({
       } else {
         setSlashOpen(false);
       }
+      contentDirty.current = true;
+
       // Auto-save draft
       if (!postId) triggerAutoSave(title, subtitle, editor.getJSON() as unknown as string);
     },
@@ -704,11 +725,17 @@ export default function BlogEditor({
     if (!postId) {
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
     }
+    /* Omit the body unless it actually changed. JSON.stringify drops
+       undefined keys, so the PATCH arrives with no `content` field and the
+       server skips both the sanitise pass and the content write. A new post
+       has nothing stored yet, so it always sends. */
+    const sendContent = !postId || contentDirty.current;
+
     onSave({
       title,
       subtitle,
-      content: editor?.getHTML() ?? "",
-      contentMd: editor?.getText() ?? "",
+      content: sendContent ? (editor?.getHTML() ?? "") : undefined,
+      contentMd: sendContent ? (editor?.getText() ?? "") : undefined,
       coverImage,
       tags,
       published,

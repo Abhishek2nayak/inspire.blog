@@ -22,9 +22,17 @@ export const revalidate = 86400;
  * whether to open the link wants to see what the prompt produces, not read
  * its title. Falls back to a typographic card when no example exists yet.
  */
-export default async function Image({ params }: { params: { slug: string } }) {
+/**
+ * `params` is a Promise and MUST be awaited. It was previously typed as a
+ * plain object and read synchronously, so `params.slug` was undefined, the
+ * query matched nothing, and every prompt silently served the fallback card
+ * instead of its example image.
+ */
+export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+
   const prompt = await prisma.prompt.findFirst({
-    where: { slug: params.slug, status: "PUBLISHED" },
+    where: { slug, status: "PUBLISHED" },
     select: {
       title: true,
       priceCents: true,

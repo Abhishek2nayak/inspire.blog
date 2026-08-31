@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { X, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { OUTPUT_TYPES, DIFFICULTIES } from "@/lib/prompts";
+import { countActiveFilters, parsePromptFilters } from "@/lib/prompt-filters";
 
 interface FilterOption {
   value: string;
@@ -14,27 +15,39 @@ interface FilterOption {
 
 /**
  * Filters live in the URL rather than component state, so a filtered view is
- * shareable, back-button-able and crawlable.
+ * shareable and back-button-able.
  *
- * Each pill is a real <Link> (works without JS, crawlers can follow it) but
- * clicks are intercepted and routed through useTransition. That is what makes
- * it feel instant: the pill flips to its selected state immediately while the
- * server round-trip happens in the background, instead of the whole page
- * sitting frozen until the response lands.
+ * Each pill is a real <Link> (works without JS) but clicks are intercepted and
+ * routed through useTransition. That is what makes it feel instant: the pill
+ * flips to its selected state immediately while the grid refetches in the
+ * background, instead of the whole page sitting frozen until it lands.
+ *
+ * THE PILLS ARE rel="nofollow" ON PURPOSE. Combined they describe a
+ * combinatorial URL space (output x model x category x level x price x sort)
+ * and crawlers were walking it — 1.8K hits on /prompts against 36 on the
+ * homepage, each one a cache miss and a full render. The canonical already
+ * points filtered views back at /prompts, but a canonical says what to
+ * *index*, not what to *fetch*; nofollow plus the robots.ts disallow rules
+ * are what actually stop the crawl. Humans are unaffected.
  */
 export default function PromptFilterBar({
   models,
   categories,
-  activeCount,
 }: {
   models: FilterOption[];
   categories: FilterOption[];
-  activeCount: number;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  /* Computed here rather than passed in: the page shell is static now, so it
+     has no idea which filters are active. Reading it off the same params the
+     pills use also means the count can never disagree with them. */
+  const activeCount = countActiveFilters(
+    parsePromptFilters(new URLSearchParams(params.toString())),
+  );
 
   function hrefFor(key: string, value: string) {
     const next = new URLSearchParams(params.toString());

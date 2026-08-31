@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
-  promptCardInclude,
+  promptCardSelect,
   toolCardInclude,
   articleCardInclude,
   PUBLISHED,
@@ -12,6 +12,7 @@ import {
 import { CLUSTERS, getCluster, chipClass } from "@/lib/categories";
 import { siteConfig, absoluteUrl } from "@/lib/site-config";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 
@@ -81,7 +82,7 @@ export default async function CategoryPage({
         prisma.prompt.findMany({
           ...JOIN,
           where: { ...PUBLISHED, categoryId: category.id },
-          include: promptCardInclude,
+          select: promptCardSelect,
           orderBy: [{ featured: "desc" }, { copies: "desc" }],
           take: 6,
         }),
@@ -171,7 +172,7 @@ export default async function CategoryPage({
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {prompts.map((p) => (
-                <PromptCard key={p.id} prompt={p} featured={p.featured} />
+                <PromptCard key={p.id} prompt={toPromptCardDTO(p)} featured={p.featured} />
               ))}
             </div>
           </section>

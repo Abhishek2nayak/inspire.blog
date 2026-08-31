@@ -3,7 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import ExampleViewer, { type ExampleImage } from "./ExampleViewer";
+import dynamic from "next/dynamic";
+import type { ExampleImage } from "./ExampleViewer";
+
+/**
+ * Lazily mounted, and only once a card has actually been opened.
+ *
+ * Every card used to render this unconditionally. A closed Radix Dialog
+ * portals nothing to the DOM, but the subtree still ran through SSR and
+ * shipped in the payload — twenty times per grid, for a lightbox that opens
+ * on a 450ms press-and-hold almost nobody performs. `ssr: false` is safe
+ * here because the viewer is unreachable without a pointer interaction.
+ */
+const ExampleViewer = dynamic(() => import("./ExampleViewer"), { ssr: false });
 
 export type CardImage = ExampleImage;
 
@@ -42,6 +54,10 @@ export default function PromptCardShell({
 }) {
   const [index, setIndex] = useState(0);
   const [viewerOpen, setViewerOpen] = useState(false);
+  /* Latches on first open and never resets, so the viewer stays mounted for
+     the rest of this card's life. Unmounting on close would mount/unmount on
+     every open and cut the close transition short. */
+  const [everOpened, setEverOpened] = useState(false);
   /* Stacked images download even at opacity 0, so a grid of six cards would
      pull thirty-odd files on first paint. Only the first is mounted up front.
      The rest mount on pointer *enter* rather than when the scrub first
@@ -105,6 +121,7 @@ export default function PromptCardShell({
       // also be treated as a click on the link.
       suppressClick.current = true;
       setMounted(images.length);
+      setEverOpened(true);
       setViewerOpen(true);
     }, HOLD_MS);
   };
@@ -213,13 +230,15 @@ export default function PromptCardShell({
         </div>
       </article>
 
-      <ExampleViewer
-        open={viewerOpen}
-        onOpenChange={setViewerOpen}
-        images={images}
-        title={title}
-        startIndex={index}
-      />
+      {everOpened && (
+        <ExampleViewer
+          open={viewerOpen}
+          onOpenChange={setViewerOpen}
+          images={images}
+          title={title}
+          startIndex={index}
+        />
+      )}
     </>
   );
 }

@@ -15,25 +15,27 @@ export async function createDraftFromArticle(
   article: GeneratedArticle,
   authorId: string
 ) {
-  let slug = generateSlug(article.slug || article.title);
-  const existing = await prisma.article.findUnique({ where: { slug } });
-  if (existing) {
-    slug = `${slug}-${Date.now()}`;
-  }
-
   const content = sanitizeHtml(article.contentHtml);
   const readTime = calculateReadTime(content);
   const excerpt = article.excerpt?.trim() || getExcerpt(content);
 
-  const tagIds = await upsertTags(article.tags || []);
+  /* Three independent lookups — a slug collision check, the tag upsert and the
+     category resolve. They touch different tables and none feeds another, so
+     they run concurrently rather than as three sequential round trips. */
+  const base = generateSlug(article.slug || article.title);
+  const [taken, tagIds, category] = await Promise.all([
+    prisma.article.findUnique({ where: { slug: base }, select: { id: true } }),
+    upsertTags(article.tags || []),
+    article.category
+      ? prisma.category.findUnique({
+          where: { slug: article.category },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+  ]);
 
-  let categoryId: string | null = null;
-  if (article.category) {
-    const category = await prisma.category.findUnique({
-      where: { slug: article.category },
-    });
-    categoryId = category?.id ?? null;
-  }
+  const slug = taken ? `${base}-${Date.now()}` : base;
+  const categoryId = category?.id ?? null;
 
   return prisma.article.create({
     data: {

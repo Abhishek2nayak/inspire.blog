@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { promptCardInclude, PUBLISHED, JOIN } from "@/lib/queries";
+import { promptCardSelect, PUBLISHED, JOIN } from "@/lib/queries";
 import { OUTPUT_TYPES, getOutputType } from "@/lib/prompts";
 import { siteConfig, absoluteUrl } from "@/lib/site-config";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 
 /**
  * Rendered on demand and cached, rather than prerendered at build.
@@ -65,7 +66,7 @@ export default async function OutputPillarPage({
   const prompts = await prisma.prompt.findMany({
     ...JOIN,
     where: { ...PUBLISHED, outputType: def.value },
-    include: promptCardInclude,
+    select: promptCardSelect,
     orderBy: [{ featured: "desc" }, { copies: "desc" }],
     take: 48,
   });
@@ -141,7 +142,7 @@ export default async function OutputPillarPage({
             </p>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {prompts.map((p) => (
-                <PromptCard key={p.id} prompt={p} featured={p.featured} />
+                <PromptCard key={p.id} prompt={toPromptCardDTO(p)} featured={p.featured} />
               ))}
             </div>
           </>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
-  promptCardInclude,
+  promptCardSelect,
   toolCardInclude,
   articleCardInclude,
   PUBLISHED,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/queries";
 import { absoluteUrl } from "@/lib/site-config";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 
@@ -76,7 +77,7 @@ export default async function TagPage({ params }: { params: Promise<{ slug: stri
     prisma.prompt.findMany({
       ...JOIN,
       where: { ...PUBLISHED, tags: { some: { tagId: tag.id } } },
-      include: promptCardInclude,
+      select: promptCardSelect,
       orderBy: { copies: "desc" },
       take: 24,
     }),
@@ -128,7 +129,7 @@ export default async function TagPage({ params }: { params: Promise<{ slug: stri
             <h2 className="mb-5 font-display text-2xl font-bold text-foreground">Prompts</h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {prompts.map((p) => (
-                <PromptCard key={p.id} prompt={p} />
+                <PromptCard key={p.id} prompt={toPromptCardDTO(p)} />
               ))}
             </div>
           </section>

@@ -4,12 +4,13 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
 import {
-  promptCardInclude,
+  promptCardSelect,
   toolCardInclude,
   articleCardInclude,
   JOIN,
 } from "@/lib/queries";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 
@@ -37,7 +38,7 @@ export default async function SavedPage() {
       ? prisma.prompt.findMany({
           ...JOIN,
           where: { id: { in: promptIds } },
-          include: promptCardInclude,
+          select: promptCardSelect,
         })
       : [],
     toolIds.length
@@ -79,7 +80,7 @@ export default async function SavedPage() {
           <h2 className="mb-4 font-display text-xl font-bold text-foreground">Prompts</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {prompts.map((p) => (
-              <PromptCard key={p.id} prompt={p} />
+              <PromptCard key={p.id} prompt={toPromptCardDTO(p)} />
             ))}
           </div>
         </section>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import {
-  promptCardInclude,
+  promptCardSelect,
   toolCardInclude,
   articleCardInclude,
   PUBLISHED,
@@ -11,6 +11,7 @@ import {
 } from "@/lib/queries";
 import { absoluteUrl } from "@/lib/site-config";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 
@@ -38,7 +39,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
             ...PUBLISHED,
             OR: [{ title: contains }, { description: contains }, { body: contains }],
           },
-          include: promptCardInclude,
+          select: promptCardSelect,
           orderBy: { copies: "desc" },
           take: 12,
         }),
@@ -108,7 +109,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           <h2 className="mb-4 font-display text-xl font-bold text-foreground">Prompts</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {prompts.map((p) => (
-              <PromptCard key={p.id} prompt={p} />
+              <PromptCard key={p.id} prompt={toPromptCardDTO(p)} />
             ))}
           </div>
         </section>

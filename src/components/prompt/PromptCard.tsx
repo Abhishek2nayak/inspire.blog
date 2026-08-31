@@ -1,13 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { Copy, Images, Lock } from "lucide-react";
 import { cn, formatNumber } from "@/lib/utils";
-import { formatPrice, isPaid } from "@/lib/prompt-access";
+import { formatPrice } from "@/lib/prompt-access";
 import { chipClass } from "@/lib/categories";
 import { getOutputTypeByValue } from "@/lib/prompts";
 import LikeButton from "./LikeButton";
 import CardCopyButton from "./CardCopyButton";
 import PromptCardShell from "./PromptCardShell";
-import type { PromptCard as PromptCardData } from "@/lib/queries";
+import type { PromptCardDTO } from "@/lib/prompt-card";
 
 /**
  * A prompt's example image has to be the real output of running it, which
@@ -15,14 +17,17 @@ import type { PromptCard as PromptCardData } from "@/lib/queries";
  * Rather than a broken-image gap, those render a typographic panel showing
  * the prompt text itself on the output type's spot colour — which reads as
  * deliberate and stays useful.
+ *
+ * Takes `preview`, not the body: for a paid prompt the DTO only ever carries
+ * a teaser, so the paywall holds even on the fallback path.
  */
-function Fallback({ body, chip }: { body: string; chip: string }) {
+function Fallback({ preview, chip }: { preview: string; chip: string }) {
   return (
     <div className={cn("relative h-full w-full overflow-hidden", chipClass(chip))}>
       {/* opacity-85 rather than 70: on the dark-green chip the paired
           foreground is white, and fading it further made the text unreadable. */}
       <p className="absolute inset-0 p-4 font-mono text-[10px] leading-snug opacity-85">
-        {body.slice(0, 320)}
+        {preview}
       </p>
       {/* Fades the text out at the bottom so it reads as a texture, not a
           truncated paragraph. Uses the chip's own colour, not black, so it
@@ -32,31 +37,36 @@ function Fallback({ body, chip }: { body: string; chip: string }) {
   );
 }
 
+/**
+ * NOW A CLIENT COMPONENT. The /prompts grid paginates client-side through
+ * React Query, so the card has to render on the client; the server pages that
+ * still render cards (home, pillar, tag, search) import it unchanged — a
+ * client component is perfectly importable from a server one.
+ *
+ * It takes a PromptCardDTO rather than a Prisma row. That is load-bearing for
+ * the paywall, not a style preference — see the note in src/lib/prompt-card.ts.
+ */
 export default function PromptCard({
   prompt,
   featured = false,
   className,
 }: {
-  prompt: PromptCardData;
+  prompt: PromptCardDTO;
   featured?: boolean;
   className?: string;
 }) {
   const output = getOutputTypeByValue(prompt.outputType);
-  const chip = output?.chip ?? prompt.category?.chip ?? "lime";
-  const paid = isPaid(prompt);
-
-  const images = prompt.examples.map((example) => ({
-    url: example.url,
-    alt: example.alt || prompt.title,
-    isVideo: example.isVideo,
-  }));
+  const chip = output?.chip ?? prompt.chip ?? "lime";
+  // `body` is null exactly when the prompt is paid, so this one check gates
+  // both the copy button and the price badge's lock.
+  const paid = prompt.body === null;
 
   return (
     <PromptCardShell
       title={prompt.title}
-      images={images}
+      images={prompt.examples}
       featured={featured}
-      fallback={<Fallback body={prompt.body} chip={chip} />}
+      fallback={<Fallback preview={prompt.preview} chip={chip} />}
       className={className}
     >
       {/* Top rail: what it makes, what shape it comes out, what it costs. */}
@@ -120,10 +130,10 @@ export default function PromptCard({
                 <Copy className="h-3.5 w-3.5" />
                 {formatNumber(prompt.copies)}
               </span>
-              {images.length > 0 && (
+              {prompt.examples.length > 0 && (
                 <span className="inline-flex items-center gap-1.5">
                   <Images className="h-3.5 w-3.5" />
-                  {images.length}
+                  {prompt.examples.length}
                 </span>
               )}
             </div>
@@ -139,9 +149,9 @@ export default function PromptCard({
             />
           </div>
 
-          {/* Paid prompts get no copy button — the body is withheld from the
-              client entirely rather than hidden with CSS. */}
-          {!paid && (
+          {/* Paid prompts get no copy button — the body is withheld at the DTO
+              boundary and never reaches the client at all. */}
+          {prompt.body !== null && (
             <CardCopyButton
               promptId={prompt.id}
               body={prompt.body}

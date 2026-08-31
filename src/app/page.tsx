@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import {
-  promptCardInclude,
+  promptCardSelect,
   toolCardInclude,
   articleCardInclude,
   PUBLISHED,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/queries";
 // Aliased: the bare names collide with the PromptCard/ToolCard components below.
 import type {
-  PromptCard as PromptCardData,
+  PromptCardRow as PromptCardRowData,
   ToolCard as ToolCardData,
   ArticleCardData,
 } from "@/lib/queries";
@@ -20,6 +20,7 @@ import { CLUSTERS, chipClass } from "@/lib/categories";
 import type { Metadata } from "next";
 import { siteConfig } from "@/lib/site-config";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 import NewsletterSignup from "@/components/shared/NewsletterSignup";
@@ -64,7 +65,7 @@ export default async function HomePage() {
           prisma.prompt.findMany({
             ...JOIN,
             where: PUBLISHED,
-            include: promptCardInclude,
+            select: promptCardSelect,
             orderBy: [{ featured: "desc" }, { copies: "desc" }],
             take: 6,
           }),
@@ -97,7 +98,7 @@ export default async function HomePage() {
               chip: true,
               prompts: {
                 where: PUBLISHED,
-                include: promptCardInclude,
+                select: promptCardSelect,
                 orderBy: [{ featured: "desc" }, { copies: "desc" }],
                 take: 4,
               },
@@ -105,7 +106,7 @@ export default async function HomePage() {
           }),
         ]),
       [[], [], [], []] as [
-        PromptCardData[],
+        PromptCardRowData[],
         ToolCardData[],
         ArticleCardData[],
         {
@@ -113,10 +114,12 @@ export default async function HomePage() {
           name: string;
           slug: string;
           chip: string;
-          prompts: PromptCardData[];
+          prompts: PromptCardRowData[];
         }[],
       ],
     );
+
+  console.log("topTools", topTools);
 
   return (
     <>
@@ -167,7 +170,7 @@ export default async function HomePage() {
           />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {featuredPrompts.map((p) => (
-              <PromptCard key={p.id} prompt={p} featured={p.featured} />
+              <PromptCard key={p.id} prompt={toPromptCardDTO(p)} featured={p.featured} />
             ))}
           </div>
         </section>
@@ -240,7 +243,7 @@ export default async function HomePage() {
             />
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {category.prompts.map((p) => (
-                <PromptCard key={p.id} prompt={p} featured={p.featured} />
+                <PromptCard key={p.id} prompt={toPromptCardDTO(p)} featured={p.featured} />
               ))}
             </div>
           </section>

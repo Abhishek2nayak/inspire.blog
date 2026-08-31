@@ -65,8 +65,10 @@ export default function EditPostPage({ params }: { params: Promise<{ id: string 
   const handleSave = async (data: {
     title: string;
     subtitle: string;
-    content: string;
-    contentMd: string;
+    /** Absent when the body was untouched — the key is then omitted from the
+     *  request entirely and the server leaves the stored content alone. */
+    content?: string;
+    contentMd?: string;
     coverImage?: string;
     tags: string[];
     published: boolean;

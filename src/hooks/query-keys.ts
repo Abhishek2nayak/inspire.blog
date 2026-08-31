@@ -23,6 +23,17 @@ export const queryKeys = {
     mine: (includeDrafts: boolean) => ["articles", "mine", { includeDrafts }] as const,
     detail: (id: string) => ["articles", "detail", id] as const,
   },
+  prompts: {
+    all: ["prompts"] as const,
+    /**
+     * The public grid, keyed by its filters. React Query hashes object keys
+     * deterministically, so two components asking for the same filters share
+     * one cache entry — and going back to a filter you already scrolled
+     * restores every loaded page without refetching.
+     */
+    list: (filters: Record<string, string | undefined>) =>
+      ["prompts", "list", filters] as const,
+  },
   likes: {
     all: ["likes"] as const,
     /** The viewer's own liked prompt ids — shared by every card on a page. */

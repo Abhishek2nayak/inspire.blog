@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { withApiErrors } from "@/lib/api-handler";
 import { prisma } from "@/lib/prisma";
 import { revalidateArticles } from "@/api/revalidate";
@@ -57,16 +57,18 @@ async function POSTHandler(req: Request) {
     return NextResponse.json({ error: "Title is required" }, { status: 400 });
   }
 
-  let slug = generateSlug(String(body.slug || title));
-  if (await prisma.article.findUnique({ where: { slug } })) {
-    slug = `${slug}-${Date.now()}`;
-  }
-
   // Sanitized before it reaches the DB, so unsafe markup is never stored.
   const content = sanitizeHtml(String(body.content ?? ""));
-  const tagIds = await upsertTags(
-    Array.isArray(body.tags) ? (body.tags as string[]) : []
-  );
+
+  /* The slug collision check and the tag upsert touch different tables and
+     neither depends on the other, so they run concurrently. In series they
+     were two full round trips of latency on the critical path of every save. */
+  const base = generateSlug(String(body.slug || title));
+  const [taken, tagIds] = await Promise.all([
+    prisma.article.findUnique({ where: { slug: base }, select: { id: true } }),
+    upsertTags(Array.isArray(body.tags) ? (body.tags as string[]) : []),
+  ]);
+  const slug = taken ? `${base}-${Date.now()}` : base;
 
   // Honour the requested status. Previously this always created a DRAFT, so
   // hitting "Publish" on a new article reported success while saving a draft.
@@ -94,7 +96,14 @@ async function POSTHandler(req: Request) {
     },
   });
 
-  revalidateArticles(article.slug);
+  /* Only when the new article is actually public, and off the response path
+     either way — a new DRAFT changes nothing a reader can see, so purging the
+     whole content surface for one would be pure waste. See the longer note on
+     the PATCH handler in ./[id]/route.ts. */
+  if (status === "PUBLISHED") {
+    after(() => revalidateArticles(article.slug));
+  }
+
   return NextResponse.json(article, { status: 201 });
 }
 

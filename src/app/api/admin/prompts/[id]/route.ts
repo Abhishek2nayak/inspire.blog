@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { withApiErrors } from "@/lib/api-handler";
 import { prisma } from "@/lib/prisma";
 import { revalidatePrompts } from "@/api/revalidate";
@@ -42,7 +42,14 @@ async function PATCHHandler(
 
   const existing = await prisma.prompt.findUnique({
     where: { id },
-    include: { _count: { select: { examples: true } } },
+    // Narrow: this used to pull every column — the whole prompt body and tips
+    // included — only to read the status, the slug and the example count.
+    select: {
+      slug: true,
+      status: true,
+      tags: { select: { tagId: true } },
+      _count: { select: { examples: true } },
+    },
   });
   if (!existing) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -74,11 +81,23 @@ async function PATCHHandler(
 
   if (Array.isArray(body.tags)) {
     const tagIds = await upsertTags(body.tags as string[]);
-    await prisma.promptTag.deleteMany({ where: { promptId: id } });
-    await prisma.promptTag.createMany({
-      data: tagIds.map((tagId) => ({ promptId: id, tagId })),
-      skipDuplicates: true,
-    });
+
+    // An editor save resends the same tags every time. Comparing first turns
+    // the common case into zero writes instead of a delete-all plus
+    // insert-all, and saves two round trips.
+    const current = new Set(existing.tags.map((t) => t.tagId));
+    const changed =
+      current.size !== tagIds.length || tagIds.some((t) => !current.has(t));
+
+    if (changed) {
+      await prisma.$transaction([
+        prisma.promptTag.deleteMany({ where: { promptId: id } }),
+        prisma.promptTag.createMany({
+          data: tagIds.map((tagId) => ({ promptId: id, tagId })),
+          skipDuplicates: true,
+        }),
+      ]);
+    }
   }
 
   let slug: string | undefined;
@@ -129,7 +148,18 @@ async function PATCHHandler(
     },
   });
 
-  revalidatePrompts(prompt.slug);
+  /* Only when the public library actually changed, and never on the hot
+     path. revalidatePrompts() purges /, /prompts, every output pillar, every
+     model, category and tag page, and every prompt detail page. A DRAFT save
+     changes none of them, yet this ran on every one — throwing away the ISR
+     output for the whole site so the next visitor to each page paid for a
+     fresh render. Unpublishing counts, hence checking the old status too. */
+  const wasPublic = existing.status === "PUBLISHED";
+  const isPublic = (status ?? existing.status) === "PUBLISHED";
+  if (wasPublic || isPublic) {
+    after(() => revalidatePrompts(prompt.slug));
+  }
+
   return NextResponse.json(prompt);
 }
 
@@ -146,7 +176,7 @@ async function DELETEHandler(
   } catch {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  revalidatePrompts();
+  after(() => revalidatePrompts());
   return NextResponse.json({ ok: true });
 }
 

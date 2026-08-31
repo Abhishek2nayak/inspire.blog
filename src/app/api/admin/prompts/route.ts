@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { withApiErrors } from "@/lib/api-handler";
 import { prisma } from "@/lib/prisma";
-import { revalidatePrompts } from "@/api/revalidate";
 import { getCurrentAdmin } from "@/lib/session";
 import { generateSlug } from "@/lib/utils";
 import { sanitizeHtml } from "@/lib/sanitize";
@@ -88,7 +87,10 @@ async function POSTHandler(req: Request) {
     },
   });
 
-  revalidatePrompts(prompt.slug);
+  /* This handler always creates a DRAFT (see the status above), which no
+     reader can see — so there is nothing public to invalidate. The purge that
+     used to run here discarded the ISR output for the entire prompt library on
+     every new draft. Publishing goes through PATCH, which revalidates there. */
   return NextResponse.json(prompt, { status: 201 });
 }
 

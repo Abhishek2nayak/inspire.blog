@@ -1,8 +1,12 @@
-import { prisma } from "./prisma";
-import { getCurrentUser } from "./session";
 
 /**
  * Who is allowed to see a paid prompt's full text.
+ *
+ * NOTE: this module is CLIENT-SAFE and must stay that way — PromptCard and
+ * ModerationQueue both import formatPrice from here, so anything with a
+ * top-level `prisma` import would be bundled for the browser and throw
+ * "PrismaClient is unable to run in this browser environment". The access
+ * check that needs the database lives in ./prompt-access.server.ts.
  *
  * SECURITY NOTE: a locked body must never reach the browser. It is not enough
  * to hide it with CSS or to skip rendering it — anything passed into a client
@@ -11,41 +15,8 @@ import { getCurrentUser } from "./session";
  * server-side before it is serialised.
  */
 
-export interface PromptAccess {
-  /** Free, purchased, own listing, or admin. */
-  unlocked: boolean;
-  /** Why it is unlocked — useful for the UI copy. */
-  reason: "free" | "purchased" | "owner" | "admin" | "locked";
-}
-
 export function isPaid(prompt: { priceCents: number }): boolean {
   return prompt.priceCents > 0;
-}
-
-export async function resolvePromptAccess(prompt: {
-  id: string;
-  priceCents: number;
-  authorId: string;
-}): Promise<PromptAccess> {
-  if (!isPaid(prompt)) return { unlocked: true, reason: "free" };
-
-  const user = await getCurrentUser();
-  if (!user?.id) return { unlocked: false, reason: "locked" };
-
-  if (user.id === prompt.authorId) return { unlocked: true, reason: "owner" };
-
-  const [me, purchase] = await Promise.all([
-    prisma.user.findUnique({ where: { id: user.id }, select: { role: true } }),
-    prisma.purchase.findUnique({
-      where: { userId_promptId: { userId: user.id, promptId: prompt.id } },
-      select: { status: true },
-    }),
-  ]);
-
-  if (me?.role === "ADMIN") return { unlocked: true, reason: "admin" };
-  if (purchase?.status === "COMPLETED") return { unlocked: true, reason: "purchased" };
-
-  return { unlocked: false, reason: "locked" };
 }
 
 /**
@@ -101,14 +72,38 @@ export function buildFullPrompt(prompt: {
   return parts.join("\n\n");
 }
 
-/** Money formatting. Prices are stored as integer cents. */
+/**
+ * Money formatting. Prices are stored as integer cents.
+ *
+ * The formatter is cached rather than constructed per call. `new
+ * Intl.NumberFormat` resolves ICU locale data and is far more expensive than
+ * the `.format()` that follows it — a listing page calls this once per card,
+ * so the old version built and discarded one formatter per prompt on every
+ * render. That was pure Fluid Active CPU.
+ *
+ * Keyed on the two axes that actually vary. Module scope, so the cache
+ * survives across invocations on a warm instance, and bounded by the number
+ * of currencies in use.
+ */
+const priceFormatters = new Map<string, Intl.NumberFormat>();
+
+function priceFormatter(currency: string, minimumFractionDigits: 0 | 2): Intl.NumberFormat {
+  const key = `${currency}:${minimumFractionDigits}`;
+  let formatter = priceFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits,
+    });
+    priceFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 export function formatPrice(cents: number, currency = "USD"): string {
   if (cents === 0) return "Free";
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
+  return priceFormatter(currency, cents % 100 === 0 ? 0 : 2).format(cents / 100);
 }
 
 /** Split a price into platform fee and seller earnings, in whole cents. */

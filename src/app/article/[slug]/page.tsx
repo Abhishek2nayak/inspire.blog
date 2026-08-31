@@ -22,6 +22,7 @@ import ReadingProgressBar from "@/components/article/ReadingProgressBar";
 import SocialShare from "@/components/article/SocialShare";
 import CommentSection from "@/components/article/CommentSection";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import ToolCard from "@/components/tool/ToolCard";
 import ArticleCard from "@/components/article/ArticleCard";
 import AffiliateDisclosure from "@/components/tool/AffiliateDisclosure";
@@ -272,7 +273,7 @@ export default async function ArticlePage({
             <div className="grid gap-5 sm:grid-cols-2">
               {article.prompts.map(({ prompt, note }) => (
                 <div key={prompt.id}>
-                  <PromptCard prompt={prompt} />
+                  <PromptCard prompt={toPromptCardDTO(prompt)} />
                   {note && <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>}
                 </div>
               ))}

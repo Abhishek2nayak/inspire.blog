@@ -21,7 +21,7 @@ import { Prisma } from "@prisma/client";
  * and bills as eleven. That fan-out, not any N+1, was the dominant cost.
  *
  * Spread this into read queries that use an `include`:
- *     prisma.prompt.findMany({ ...JOIN, where, include: promptCardInclude })
+ *     prisma.prompt.findMany({ ...JOIN, where, select: promptCardSelect })
  *
  * ESCAPE HATCH: `relationJoins` is a Preview feature in Prisma 5.22. If a
  * query ever returns a wrong shape, flip the value here to "query" to restore
@@ -38,16 +38,46 @@ export const authorSelect = {
 
 /* ─────────────────────────── prompts ─────────────────────────── */
 
-export const promptCardInclude = {
-  category: { select: { id: true, name: true, slug: true, chip: true } },
-  model: { select: { id: true, name: true, slug: true, kind: true } },
+/**
+ * Exactly the columns PromptCard and PromptCardShell render — nothing else.
+ *
+ * `select`, not `include`, and that is the point. `include` pulls every scalar
+ * on Prompt (body, negative, tips, parameters, every moderation column) plus
+ * whatever relations are listed, and a 20-card grid then paid to deserialize
+ * all of it in JS on every request. Under Fluid billing the database wait is
+ * free but that deserialization is not.
+ *
+ * TWO RELATIONS WERE REMOVED HERE: `model` and `tags`. Neither is read by
+ * PromptCard — `tags` was a two-hop join through PromptTag whose result was
+ * discarded on every render. If a card ever needs them, add them back here
+ * rather than at a call site, so the cost stays visible in one place.
+ *
+ * `category` narrows to `chip` alone, the only field the card reads.
+ */
+export const promptCardSelect = {
+  id: true,
+  slug: true,
+  title: true,
+  description: true,
+  body: true,
+  outputType: true,
+  aspectRatio: true,
+  priceCents: true,
+  currency: true,
+  copies: true,
+  likeCount: true,
+  featured: true,
+  category: { select: { chip: true } },
   // Six, not one: the card cycles through a prompt's examples on hover and
   // opens the full set on press-and-hold. Six is the most any published
   // prompt currently has, so this fetches every example without unbounding
   // the query if someone uploads fifty to one prompt.
-  examples: { orderBy: { order: "asc" }, take: 6 },
-  tags: { include: { tag: true } },
-} satisfies Prisma.PromptInclude;
+  examples: {
+    orderBy: { order: "asc" },
+    take: 6,
+    select: { url: true, alt: true, isVideo: true },
+  },
+} satisfies Prisma.PromptSelect;
 
 export const promptDetailInclude = {
   author: { select: authorSelect },
@@ -60,7 +90,8 @@ export const promptDetailInclude = {
   _count: { select: { comments: true, bookmarks: true } },
 } satisfies Prisma.PromptInclude;
 
-export type PromptCard = Prisma.PromptGetPayload<{ include: typeof promptCardInclude }>;
+/** The raw row. Map it through toPromptCardDTO() before it reaches a component. */
+export type PromptCardRow = Prisma.PromptGetPayload<{ select: typeof promptCardSelect }>;
 export type PromptDetail = Prisma.PromptGetPayload<{ include: typeof promptDetailInclude }>;
 
 /* ─────────────────────────── tools ─────────────────────────── */
@@ -88,7 +119,7 @@ export const toolCardInclude = {
 export const toolDetailInclude = {
   category: { select: { id: true, name: true, slug: true, chip: true } },
   tags: { include: { tag: true } },
-  prompts: { include: { prompt: { include: promptCardInclude } } },
+  prompts: { include: { prompt: { select: promptCardSelect } } },
   articles: {
     include: {
       article: {
@@ -117,7 +148,7 @@ export const articleDetailInclude = {
   tags: { include: { tag: true } },
   steps: { orderBy: { order: "asc" } },
   prompts: {
-    include: { prompt: { include: promptCardInclude } },
+    include: { prompt: { select: promptCardSelect } },
     orderBy: { order: "asc" },
   },
   tools: {

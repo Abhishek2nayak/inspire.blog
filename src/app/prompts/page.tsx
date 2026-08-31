@@ -4,22 +4,33 @@ import Link from "next/link";
 import { OUTPUT_TYPES } from "@/lib/prompts";
 import { siteConfig, absoluteUrl } from "@/lib/site-config";
 import PromptFilterBar from "@/components/prompt/PromptFilterBar";
-import PromptResults from "@/components/prompt/PromptResults";
+import PromptResultsClient from "@/components/prompt/PromptResultsClient";
 import { GridSkeleton } from "@/components/shared/Skeletons";
 import { getAiModels } from "@/api/aimodels";
 import { getCategories } from "@/api/categories";
 
-
 /**
- * NOTE: this page awaits searchParams, so Next classifies the whole route
- * Dynamic and this value does not currently take effect — the Suspense
- * boundary around PromptResults isolates the *render*, not the route's cache
- * mode. Confirm in the `next build` route table, where /prompts shows ƒ.
+ * STATIC NOW, AND THAT IS THE WHOLE POINT.
  *
- * Left in place because the per-request cost is already ~1 SQL statement: the
- * model and category lookups come from the cache in src/api/, and the results
- * grid is one joined query. Making the shell static would require moving the
- * filter reads into a client component for no measurable saving.
+ * This page used to `await searchParams`, which classifies the route Dynamic —
+ * so `revalidate` never took effect, nothing was ever cached, and every hit
+ * re-queried and re-rendered sixty cards. It was 91% of the project's function
+ * invocations and half its Fluid Active CPU.
+ *
+ * Nothing here reads a request now. The filters and the grid both read the URL
+ * client-side (see PromptResultsClient), so this shell prerenders once, serves
+ * from the CDN, and costs zero invocations no matter how many filter
+ * permutations a crawler walks.
+ *
+ * KEEP IT THAT WAY: adding `await searchParams`, `cookies()`, `headers()` or
+ * any other Dynamic API to this file silently reverts all of it. Confirm with
+ * the `next build` route table — /prompts must show ○ (Static), not ƒ.
+ *
+ * The model and category lookups stay on the server because they are
+ * unstable_cache'd and tagged: one DB read per revalidation window for the
+ * whole site, and the filter bar ships in the initial HTML instead of popping
+ * in. Both degrade to an empty option list rather than throwing — see
+ * src/api/aimodels.ts.
  */
 export const revalidate = 600;
 
@@ -27,38 +38,13 @@ export const metadata: Metadata = {
   title: "Free AI Prompt Library",
   description:
     "Free, copy-paste AI prompts for YouTube thumbnails, Instagram posts, reels and banners — ready to paste into ChatGPT, Gemini or Midjourney.",
+  // Every filtered variant canonicalises back here. robots.ts additionally
+  // stops crawlers walking the filter permutations in the first place.
   alternates: { canonical: absoluteUrl("/prompts") },
 };
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-function one(v: string | string[] | undefined): string | undefined {
-  return Array.isArray(v) ? v[0] : v;
-}
-
-export default async function PromptsPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
-  const sp = await searchParams;
-  const filters = {
-    outputSlug: one(sp.output),
-    modelSlug: one(sp.model),
-    categorySlug: one(sp.category),
-    difficulty: one(sp.difficulty),
-    price: one(sp.price),
-    sort: one(sp.sort),
-  };
-  // Small, fast lookups for the filter bar, kept out of the suspended child so
-  // the filter UI renders immediately and stays mounted between navigations.
-  // Both are cached and tagged — see src/api/aimodels.ts for how failures are
-  // handled (each degrades to an empty option list rather than throwing).
+export default async function PromptsPage() {
   const [models, categories] = await Promise.all([getAiModels(), getCategories()]);
-
-  const activeCount = Object.entries(filters).filter(
-    ([k, v]) => k !== "sort" && Boolean(v)
-  ).length;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -100,23 +86,24 @@ export default async function PromptsPage({
       </section>
 
       <div className="mx-auto max-w-6xl px-4 py-8">
-        <PromptFilterBar
-          models={models.map((m) => ({ value: m.slug, label: m.name }))}
-          categories={categories.map((c) => ({ value: c.slug, label: c.name }))}
-          activeCount={activeCount}
-        />
+        {/* Both children call useSearchParams, which a statically rendered
+            route requires be inside a Suspense boundary — without it Next
+            opts the entire page out of static rendering, undoing the fix. */}
+        <Suspense fallback={<div className="h-40" />}>
+          <PromptFilterBar
+            models={models.map((m) => ({ value: m.slug, label: m.name }))}
+            categories={categories.map((c) => ({ value: c.slug, label: c.name }))}
+          />
+        </Suspense>
 
-        {/* Keyed on the filters so React swaps the grid (showing the skeleton)
-            rather than reusing a stale one when they change. */}
         <Suspense
-          key={JSON.stringify(filters)}
           fallback={
             <div className="mt-10">
               <GridSkeleton count={6} />
             </div>
           }
         >
-          <PromptResults {...filters} />
+          <PromptResultsClient />
         </Suspense>
       </div>
     </>

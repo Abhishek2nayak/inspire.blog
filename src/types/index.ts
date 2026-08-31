@@ -3,7 +3,7 @@
  * import them from there rather than redeclaring them here.
  */
 export type {
-  PromptCard,
+  PromptCardRow,
   PromptDetail,
   ToolCard,
   ToolDetail,

@@ -10,6 +10,7 @@ import { siteConfig, absoluteUrl } from "@/lib/site-config";
 import { stripHtml } from "@/lib/sanitize";
 import { CategoryChip, PricingBadge } from "@/components/prompt/Badges";
 import PromptCard from "@/components/prompt/PromptCard";
+import { toPromptCardDTO } from "@/lib/prompt-card";
 import RatingStars from "@/components/tool/RatingStars";
 import AffiliateDisclosure from "@/components/tool/AffiliateDisclosure";
 
@@ -249,7 +250,7 @@ export default async function ToolDetailPage({
             </h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {tool.prompts.map(({ prompt }) => (
-                <PromptCard key={prompt.id} prompt={prompt} />
+                <PromptCard key={prompt.id} prompt={toPromptCardDTO(prompt)} />
               ))}
             </div>
           </section>

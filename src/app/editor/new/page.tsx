@@ -20,8 +20,9 @@ export default function NewPostPage() {
   const handleSave = async (data: {
     title: string;
     subtitle: string;
-    content: string;
-    contentMd: string;
+    // Always sent on create — there is no stored content to preserve.
+    content?: string;
+    contentMd?: string;
     coverImage?: string;
     tags: string[];
     published: boolean;
